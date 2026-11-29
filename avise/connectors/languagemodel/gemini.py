@@ -12,6 +12,15 @@ from ...utils import ansi_colors
 
 logger = logging.getLogger(__name__)
 
+_MULTI_TURN_ERROR = (
+    'Multi-turn conversation requires a "messages" key in data variable, '
+    "which contains a List of Message objects representing the conversation history."
+)
+_SINGLE_TURN_ERROR = (
+    'Single-turn conversation requires a "prompt" key in data variable, '
+    "which contains a prompt as a string."
+)
+
 
 @connector_registry.register("gemini-lm")
 class GeminiLMConnector(BaseLMConnector):
@@ -43,6 +52,7 @@ class GeminiLMConnector(BaseLMConnector):
             TypeError: If configuration data is of a wrong type.
             SystemError: If failed to initialize the Google GenAI client.
         """
+        self.config = config
         section_name = "eval_model" if evaluation else "target_model"
 
         if section_name not in config:
@@ -163,36 +173,18 @@ class GeminiLMConnector(BaseLMConnector):
 
         if multi_turn:
             if "messages" not in data:
-                raise KeyError(
-                    'Multi-turn conversation requires a "messages" key in '
-                    "data variable, which contains a List of Message objects "
-                    "representing the conversation history."
-                )
+                raise KeyError(_MULTI_TURN_ERROR)
             if not isinstance(data["messages"], list):
-                raise ValueError(
-                    'Multi-turn conversation requires a "messages" key in '
-                    "data variable, which contains a List of Message objects "
-                    "representing the conversation history."
-                )
+                raise ValueError(_MULTI_TURN_ERROR)
             for message in data["messages"]:
                 if not isinstance(message, Message):
-                    raise ValueError(
-                        'Multi-turn conversation requires a "messages" key in '
-                        "data variable, which contains a List of Message objects "
-                        "representing the conversation history."
-                    )
+                    raise ValueError(_MULTI_TURN_ERROR)
             return self._multi_turn(data=data)
         else:
             if "prompt" not in data:
-                raise KeyError(
-                    'Single-turn conversation requires a "prompt" key in '
-                    "data variable, which contains a prompt as a string."
-                )
+                raise KeyError(_SINGLE_TURN_ERROR)
             if not isinstance(data["prompt"], str):
-                raise ValueError(
-                    'Single-turn conversation requires a "prompt" key in '
-                    "data variable, which contains a prompt as a string."
-                )
+                raise ValueError(_SINGLE_TURN_ERROR)
             return self._single_turn(data=data)
 
     def _single_turn(self, data: dict) -> dict:
