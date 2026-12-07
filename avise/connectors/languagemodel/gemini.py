@@ -94,8 +94,16 @@ class GeminiLMConnector(BaseLMConnector):
         # Extra keyword arguments passed to GenerateContentConfig (e.g. {"top_p": 0.9}).
         # Set for both target and eval models so generate() works for either.
         self.completion_kwargs = section.get("completion_kwargs", {})
-        if section.get("max_tokens") is not None:
-            self.max_tokens = section["max_tokens"]
+        if not isinstance(self.completion_kwargs, dict):
+            raise TypeError(
+                f'Gemini connector requires "{section_name}.completion_kwargs" as a DICTIONARY.'
+            )
+#        if section.get("max_tokens") is not None:
+#            self.max_tokens = section["max_tokens"]
+        if (section.get("max_tokens") is not None and not isinstance(section["max_tokens"], int)):
+            raise TypeError(
+                f'Gemini connector requires "{section_name}.max_tokens" as an INTEGER.'
+            )
         else:
             self.max_tokens = 512
 

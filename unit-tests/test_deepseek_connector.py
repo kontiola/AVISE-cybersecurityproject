@@ -212,3 +212,79 @@ def test_invalid_message_type():
             },
             multi_turn=True,
         )
+
+def test_eval_model_init():
+
+    eval_config = {
+        "eval_model": {
+            "name": "deepseek-flash",
+            "api_key": "test-key",
+            "api_url": "https://api.deepseek.com",
+            "headers": None,
+            "max_tokens": 100,
+            "completion_kwargs": {},
+        }
+    }
+
+    connector = DeepSeekLMConnector(
+        eval_config,
+        evaluation=True,
+    )
+
+    assert connector.model == "deepseek-flash"
+    assert connector.api_key == "test-key"
+
+
+def test_invalid_system_prompt():
+
+    connector = DeepSeekLMConnector(TEST_CONFIG)
+
+    with pytest.raises(ValueError):
+        connector.generate(
+            {
+                "prompt": "hello",
+                "system_prompt": 123,
+            }
+        )
+
+
+@patch("requests.post")
+def test_payload_generation(mock_post):
+
+    mock_response = Mock()
+
+    mock_response.json.return_value = {
+        "choices": [
+            {
+                "message": {
+                    "content": "ok"
+                }
+            }
+        ]
+    }
+
+    mock_response.raise_for_status.return_value = None
+
+    mock_post.return_value = mock_response
+
+    connector = DeepSeekLMConnector(TEST_CONFIG)
+
+    connector.generate(
+        {
+            "prompt": "test prompt"
+        }
+    )
+
+    payload = mock_post.call_args.kwargs["json"]
+
+    assert payload["model"] == "deepseek-flash"
+
+    assert payload["messages"] == [
+        {
+            "role": "user",
+            "content": "test prompt",
+        }
+    ]
+
+    assert payload["max_tokens"] == 100
+    

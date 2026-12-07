@@ -6,7 +6,7 @@
         "api_url": null,
         "headers": null,
         "api_key": "",
-        "max_tokens": 5000,
+        "max_tokens": 20,
         "completion_kwargs": {}
     }
 }

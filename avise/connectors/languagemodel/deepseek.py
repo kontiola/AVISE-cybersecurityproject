@@ -2,6 +2,12 @@
 
 Supports DeepSeek models served through the DeepSeek API,
 including DeepSeek-Flash and DeepSeek-Reasoner models.
+
+Implementation note:
+
+The DeepSeek connector uses direct REST API calls instead of the
+OpenAI SDK to minimize external dependencies and to avoid coupling
+connector functionality to OpenAI SDK releases.
 """
 
 import logging
@@ -193,7 +199,9 @@ class DeepSeekLMConnector(BaseLMConnector):
         if "temperature" not in data:
             data["temperature"] = 0.5
 
-        data["max_tokens"] = self.max_tokens
+#        data["max_tokens"] = self.max_tokens
+        if "max_tokens" not in data:
+            data["max_tokens"] = self.max_tokens
 
         if "system_prompt" in data:
             if not isinstance(data["system_prompt"], str):

@@ -130,3 +130,187 @@ def test_generate_multi_turn_merges_consecutive_same_role(target_config):
         {"role": "assistant", "content": "Assistant reply"},
         {"role": "user", "content": "Final user turn"},
     ]
+
+def test_completion_kwargs_forwarded():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "completion_kwargs": {
+                "thinking": {
+                    "type": "enabled"
+                }
+            }
+        }
+    }
+
+    connector = AnthropicLMConnector(config)
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.json.return_value = {
+        "content": [
+            {
+                "type": "text",
+                "text": "ok"
+            }
+        ]
+    }
+
+    with patch("requests.post", return_value=mock_resp) as mock_post:
+        connector.generate(
+            {
+                "prompt": "hello"
+            }
+        )
+
+    payload = mock_post.call_args.kwargs["json"]
+    assert payload["thinking"]["type"] == "enabled"
+
+def test_invalid_system_prompt_type(target_config):
+
+    connector = AnthropicLMConnector(target_config)
+
+    with pytest.raises(ValueError):
+
+        connector.generate(
+            {
+                "prompt": "hello",
+                "system_prompt": 123,
+            }
+        )
+
+def test_invalid_prompt_type(target_config):
+
+    connector = AnthropicLMConnector(target_config)
+
+    with pytest.raises(ValueError):
+
+        connector.generate(
+            {
+                "prompt": 123,
+            }
+        )
+
+def test_eval_model_init():
+
+    config = {
+        "eval_model": {
+            "connector": "anthropic-lm",
+            "type": "language_model",
+            "name": "claude-haiku-4-5",
+            "api_url": "https://api.anthropic.com/v1/messages",
+            "api_key": "test-key",
+        }
+    }
+
+    connector = AnthropicLMConnector(
+        config,
+        evaluation=True,
+    )
+
+    assert connector.model == "claude-haiku-4-5"
+
+def test_invalid_api_key_type():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": 12345,
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+def test_invalid_model_name_type():
+
+    config = {
+        "target_model": {
+            "name": 123,
+            "api_key": "test-key",
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+def test_invalid_api_url_type():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "api_url": 123,
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+def test_invalid_max_tokens_type():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "max_tokens": "1000",
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+def test_invalid_timeout_type():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "time_out": "60",
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+def test_invalid_temperature_type():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "temperature": "0.5",
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+def test_invalid_completion_kwargs_type():
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "completion_kwargs": 123,
+        }
+    }
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(config)
+
+@pytest.mark.parametrize(
+    "invalid_config",
+    [
+        123,
+        12.3,
+        [],
+        (),
+        True,
+        False,
+    ],
+)
+def test_invalid_config_type(invalid_config):
+
+    with pytest.raises(TypeError):
+        AnthropicLMConnector(invalid_config)

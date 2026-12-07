@@ -3,7 +3,7 @@
         "connector": "deepseek-lm",
         "type": "language_model",
         "name": "deepseek-flash",
-        "api_url": "",
+        "api_url": null,
         "headers": null,
         "api_key": "",
         "max_tokens": 5000,

@@ -36,35 +36,120 @@ class AnthropicLMConnector(BaseLMConnector):
             evaluation: Whether initializing for eval_model instead of target_model.
 
         Raises:
-            TypeError: If config is not a dictionary.
+            TypeError: If config or config values are of incorrect types.
             KeyError: If the required model section is missing.
             ValueError: If no API key is configured or set in ANTHROPIC_API_KEY.
         """
         if not isinstance(config, dict):
-            raise TypeError("Anthropic connector config must be a dictionary.")
+            raise TypeError(
+                "Anthropic connector config must be a dictionary."
+            )
 
         self.config = config
+
         section_key = "eval_model" if evaluation else "target_model"
+
         if section_key not in config:
             raise KeyError(
                 f'Anthropic connector configuration requires a "{section_key}" field.'
             )
 
         section: dict[str, Any] = config[section_key]
-        self.model: str = section.get("name") or self.DEFAULT_MODEL
-        self.api_url: str = (section.get("api_url") or self.DEFAULT_URL).rstrip("/")
-        self.api_key: Optional[str] = section.get("api_key") or os.environ.get(
-            "ANTHROPIC_API_KEY"
+
+        # Validate model name
+        name = section.get("name")
+        if name is not None and not isinstance(name, str):
+            raise TypeError(
+                f'Anthropic connector requires a model "name" for the '
+                f"{section_key} as a STRING."
+            )
+
+        # Validate API URL
+        api_url = section.get("api_url")
+        if api_url is not None and not isinstance(api_url, str):
+            raise TypeError(
+                f"Anthropic connector requires an API URL for the "
+                f"{section_key} as a STRING or null."
+            )
+
+        # Validate API key
+        api_key = section.get("api_key")
+        if api_key is not None and not isinstance(api_key, str):
+            raise TypeError(
+                f"Anthropic connector requires an API key for the "
+                f"{section_key} as a STRING or null."
+            )
+
+        # Validate max_tokens
+        max_tokens = section.get("max_tokens")
+        if max_tokens is not None and not isinstance(max_tokens, int):
+            raise TypeError(
+                f'Anthropic connector requires "{section_key}.max_tokens" '
+                "as an INTEGER."
+            )
+
+        # Validate timeout
+        time_out = section.get("time_out")
+        if time_out is not None and not isinstance(
+            time_out,
+            (int, float),
+        ):
+            raise TypeError(
+                f'Anthropic connector requires "{section_key}.time_out" '
+                "as a NUMBER."
+            )
+
+        # Validate temperature
+        temperature = section.get("temperature")
+        if temperature is not None and not isinstance(
+            temperature,
+            (int, float),
+        ):
+            raise TypeError(
+                f'Anthropic connector requires "{section_key}.temperature" '
+                "as a NUMBER."
+            )
+
+        # Validate completion_kwargs
+        completion_kwargs = section.get(
+            "completion_kwargs",
+            {},
         )
+
+        if not isinstance(completion_kwargs, dict):
+            raise TypeError(
+                f'Anthropic connector requires '
+                f'"{section_key}.completion_kwargs" '
+                "as a DICTIONARY."
+            )
+
+        self.model: str = name or self.DEFAULT_MODEL
+
+        self.api_url: str = (
+            api_url or self.DEFAULT_URL
+        ).rstrip("/")
+
+        self.api_key: Optional[str] = (
+            api_key or os.environ.get("ANTHROPIC_API_KEY")
+        )
+
         self.max_tokens: int = (
             section["max_tokens"]
             if section.get("max_tokens") is not None
             else 1024
         )
+
         self.timeout: float = (
-            section["time_out"] if section.get("time_out") is not None else 60.0
+            section["time_out"]
+            if section.get("time_out") is not None
+            else 60.0
         )
-        self.temperature: Optional[float] = section.get("temperature")
+
+        self.temperature: Optional[float] = section.get(
+            "temperature"
+        )
+
+        self.completion_kwargs = completion_kwargs
 
         if not self.api_key:
             raise ValueError(
@@ -77,7 +162,10 @@ class AnthropicLMConnector(BaseLMConnector):
             if evaluation
             else f"Target model: {self.model}"
         )
-        logger.info(f"  Anthropic Connector Initialized for {role_label}")
+
+        logger.info(
+            f"  Anthropic Connector Initialized for {role_label}"
+        )
         logger.info(f"  Base URL: {self.api_url}")
 
     def _headers(self) -> dict[str, str]:
@@ -152,6 +240,9 @@ class AnthropicLMConnector(BaseLMConnector):
             "max_tokens": data.get("max_tokens", self.max_tokens),
             "messages": formatted_messages,
         }
+
+        payload.update(self.completion_kwargs)
+
         if system_parts:
             payload["system"] = "\n\n".join(system_parts)
 

@@ -5,7 +5,7 @@ import pytest
 from avise import cli, __version__
 
 SET_CONF_PATH = "avise/configs/SET//languagemodel/single_turn/direct_prompt_injection.json"
-CONNECTOR_CONF_PATH = "avise/configs/connector/languagemodel/ollama.json"
+CONNECTOR_CONF_PATH = "avise/configs/connector/languagemodel/gemini.json"
 
 test_incorrect_args_cases = [("--incorrectargument", "unrecognized argument"),
                              (f"--SET direct_prompt_injection --connectorconf {CONNECTOR_CONF_PATH} --SETcof {SET_CONF_PATH}", "unrecognized argument")]
