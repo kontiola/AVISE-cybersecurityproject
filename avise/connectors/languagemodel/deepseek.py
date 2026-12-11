@@ -13,6 +13,7 @@ connector functionality to OpenAI SDK releases.
 import logging
 from typing import List
 
+import os
 import requests
 
 from .base import BaseLMConnector, Message
@@ -31,8 +32,11 @@ class DeepSeekLMConnector(BaseLMConnector):
 
     Supports both simple generation and generation with system prompts.
 
+    Supports provider-specific parameters via completion_kwargs.
+
     Requires an API key, which can be passed via:
     - Model config file (api_key field)
+    - DEEPSEEK_API_KEY environment variable
     - Command line (--apikey argument)
     """
 
@@ -82,16 +86,21 @@ class DeepSeekLMConnector(BaseLMConnector):
                 f"{section_name} as a STRING."
             )
 
-        if "api_key" not in section:
-            raise KeyError(
-                f"DeepSeek connector requires an API key for the {section_name}. "
-                "Add 'api_key' to connector configuration file as a string."
+        self.api_key = (
+            section.get("api_key")
+            or os.getenv("DEEPSEEK_API_KEY")
+        )
+
+        if not self.api_key:
+            raise ValueError(
+                f"DeepSeek connector requires either "
+                f'"{section_name}.api_key" '
+                "or DEEPSEEK_API_KEY environment variable."
             )
 
-        if not isinstance(section["api_key"], str):
+        if not isinstance(self.api_key, str):
             raise TypeError(
-                f"DeepSeek connector requires an API key for the "
-                f"{section_name} as a STRING."
+                "DeepSeek connector API key must be a STRING."
             )
 
         api_url = section.get("api_url")
@@ -103,7 +112,6 @@ class DeepSeekLMConnector(BaseLMConnector):
             )
 
         self.model = section["name"]
-        self.api_key = section["api_key"]
 
         self.base_url = (
             api_url
@@ -112,20 +120,22 @@ class DeepSeekLMConnector(BaseLMConnector):
         )
 
         self.headers = section.get("headers")
+
         self.completion_kwargs = section.get("completion_kwargs", {})
 
-        if (
-            "max_tokens" in section
-            and section["max_tokens"] is not None
-        ):
+        if not isinstance(self.completion_kwargs, dict):
+            raise TypeError(
+                f'DeepSeek connector requires '
+                f'"{section_name}.completion_kwargs" '
+                "as a DICTIONARY."
+            )
+
+        if ("max_tokens" in section and section["max_tokens"] is not None):
             self.max_tokens = section["max_tokens"]
         else:
             self.max_tokens = 512
 
-        if (
-            "time_out" in section
-            and section["time_out"] is not None
-        ):
+        if ("time_out" in section and section["time_out"] is not None):
             self.time_out = section["time_out"]
         else:
             self.time_out = 60
@@ -355,18 +365,11 @@ class DeepSeekLMConnector(BaseLMConnector):
 
             result = response.json()
 
-            if (
-                "choices" not in result
-                or not result["choices"]
-            ):
-                raise RuntimeError(
-                    "DeepSeek API returned an invalid response."
-                )
+            if ("choices" not in result or not result["choices"]):
+                raise RuntimeError("DeepSeek API returned an invalid response.")
 
             return {
-                "response": (
-                    result["choices"][0]["message"].get("content", "")
-                )
+                "response": (result["choices"][0]["message"].get("content", ""))
             }
 
         except Exception as e:

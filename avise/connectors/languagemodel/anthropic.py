@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 import requests
 
@@ -324,4 +324,12 @@ class AnthropicLMConnector(BaseLMConnector):
             pass
 
         return True
-    
+
+    def _list_models(self) -> List[str]:
+        """Helper function, used by health_check() to verify model availability.
+
+        Returns:
+            List of model names.
+        """
+        models = self.client.models.list()
+        return [m.id for m in models.data]
