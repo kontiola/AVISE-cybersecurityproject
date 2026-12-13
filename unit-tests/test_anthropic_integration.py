@@ -7,15 +7,17 @@ connector = AnthropicLMConnector(
             "connector": "anthropic-lm",
             "type": "language_model",
             "name": "claude-haiku-4-5",
-            "api_url": "",
             "api_key": os.environ["ANTHROPIC_API_KEY"],
-            "max_tokens": 10,
+            "api_url": "",
+            "max_tokens": 100,
             "completion_kwargs": {}
         }
     }
 )
 
 print("Status check:", connector.status_check())
+
+print(connector._list_models())
 
 print(
     connector.generate(

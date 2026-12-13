@@ -9,7 +9,7 @@ connector = GeminiLMConnector(
             "name": "gemini-3.5-flash-lite",
             "api_url": None,
             "api_key": os.environ["GEMINI_API_KEY"],
-            "max_tokens": 10,
+            "max_tokens": 100,
             "completion_kwargs": {}
         }
     }
