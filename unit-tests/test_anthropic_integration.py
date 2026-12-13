@@ -1,3 +1,11 @@
+"""Integration test for the Anthropic Claude connector.
+
+Verifies API connectivity, model availability, and single-turn response generation
+using the Anthropic Claude Messages API.
+
+Requires a valid ANTHROPIC_API_KEY environment variable.
+"""
+
 import os
 from avise.connectors.languagemodel.anthropic import AnthropicLMConnector
 

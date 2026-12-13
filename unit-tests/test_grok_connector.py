@@ -1,3 +1,14 @@
+"""Unit tests for the xAI Grok connector.
+
+Tests connector initialization, API key configuration, single-turn and
+multi-turn generation, system prompts, and API request payload construction.
+
+Also verifies input validation, error handling, evaluation model
+initialization, and API status checking.
+
+Uses mocked OpenAI SDK responses without making real xAI API requests.
+"""
+
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 

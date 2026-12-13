@@ -1,3 +1,13 @@
+"""Unit tests for the Google Gemini connector.
+
+Tests connector initialization, API key configuration, single-turn and
+multi-turn generation, system prompts, and additional model parameters.
+
+Also verifies input validation, error handling, and API status checking.
+
+Uses mocked Google GenAI SDK responses without making real API requests.
+"""
+
 from unittest.mock import MagicMock, patch
 
 import pytest

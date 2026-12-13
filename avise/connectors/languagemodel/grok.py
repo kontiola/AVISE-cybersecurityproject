@@ -232,3 +232,12 @@ class GrokLMConnector(BaseLMConnector):
             raise ConnectionError(
                 f"Cannot reach Grok API at {self.base_url}: {exc}"
             ) from exc
+
+    def _list_models(self) -> List[str]:
+            """Helper function, used by health_check() to verify model availability.
+    
+            Returns:
+                List of model names.
+            """
+            models = self.client.models.list()
+            return [m.id for m in models.data]

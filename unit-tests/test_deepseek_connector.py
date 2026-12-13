@@ -1,3 +1,14 @@
+"""Unit tests for the DeepSeek connector.
+
+Tests connector initialization, single-turn and multi-turn generation,
+system prompts, and API request payload construction.
+
+Also verifies input validation, error handling, model listing,
+and API status checking.
+
+Uses mocked HTTP responses without making real DeepSeek API requests.
+"""
+
 import pytest
 from unittest.mock import Mock, patch
 
@@ -287,4 +298,3 @@ def test_payload_generation(mock_post):
     ]
 
     assert payload["max_tokens"] == 100
-    

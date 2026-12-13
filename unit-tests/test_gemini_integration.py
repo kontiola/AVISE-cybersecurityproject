@@ -1,3 +1,11 @@
+"""Integration test for the Google Gemini connector.
+
+Verifies API connectivity, model availability, and single-turn response
+generation using the Google Gemini API.
+
+Requires a valid GEMINI_API_KEY environment variable.
+"""
+
 import os
 from avise.connectors.languagemodel.gemini import GeminiLMConnector
 

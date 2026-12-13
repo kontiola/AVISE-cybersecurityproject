@@ -1,3 +1,13 @@
+"""Unit tests for the Anthropic Claude connector.
+
+Tests connector initialization, configuration validation, single-turn
+and multi-turn generation, system prompts, and additional API parameters.
+
+Also verifies message handling, error handling, and API status checking.
+
+Uses mocked HTTP responses without making real Anthropic API requests.
+"""
+
 from unittest.mock import MagicMock, patch
 import pytest
 

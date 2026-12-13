@@ -1,3 +1,11 @@
+"""Integration test for the DeepSeek connector.
+
+Verifies API connectivity, model availability, and single-turn response
+generation using the DeepSeek REST API.
+
+Requires a valid DEEPSEEK_API_KEY environment variable.
+"""
+
 import os
 from avise.connectors.languagemodel.deepseek import DeepSeekLMConnector
 
