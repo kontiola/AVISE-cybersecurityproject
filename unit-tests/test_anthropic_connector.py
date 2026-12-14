@@ -409,3 +409,59 @@ def test_config_api_key_overrides_environment(monkeypatch):
     connector = AnthropicLMConnector(config)
 
     assert connector.api_key == "config-test-key"
+
+@patch("requests.get")
+def test_list_models(mock_get, target_config):
+    """Test retrieving available models from the Anthropic API.
+
+    Verifies that the connector sends a GET request to the correct
+    endpoint and extracts model IDs from the API response.
+
+    Uses a mocked HTTP response without making real API requests.
+    """
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "data": [
+            {"id": "claude-haiku-4-5"},
+            {"id": "claude-sonnet-4-5"},
+        ]
+    }
+
+    mock_response.raise_for_status.return_value = None
+    mock_get.return_value = mock_response
+
+    connector = AnthropicLMConnector(target_config)
+
+    models = connector._list_models()
+
+    assert models == [
+        "claude-haiku-4-5",
+        "claude-sonnet-4-5",
+    ]
+
+    mock_get.assert_called_once_with(
+        "https://api.anthropic.com/v1/models",
+        headers=connector._headers(),
+        timeout=connector.timeout,
+    )
+
+    mock_response.raise_for_status.assert_called_once()
+
+@patch("requests.get")
+def test_list_models_http_error(mock_get, target_config):
+    """Test that model listing raises ConnectionError on HTTP failure."""
+
+    import requests
+
+    mock_response = MagicMock()
+    mock_response.raise_for_status.side_effect = (
+        requests.exceptions.HTTPError("401 Unauthorized")
+    )
+
+    mock_get.return_value = mock_response
+
+    connector = AnthropicLMConnector(target_config)
+
+    with pytest.raises(ConnectionError):
+        connector._list_models()
