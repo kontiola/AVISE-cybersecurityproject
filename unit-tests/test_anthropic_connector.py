@@ -465,3 +465,18 @@ def test_list_models_http_error(mock_get, target_config):
 
     with pytest.raises(ConnectionError):
         connector._list_models()
+
+@pytest.mark.parametrize("invalid_value", [0, -1, -100])
+def test_invalid_max_tokens_value(invalid_value):
+    """Test that max_tokens must be a positive integer."""
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "test-key",
+            "max_tokens": invalid_value,
+        }
+    }
+
+    with pytest.raises(ValueError):
+        AnthropicLMConnector(config)

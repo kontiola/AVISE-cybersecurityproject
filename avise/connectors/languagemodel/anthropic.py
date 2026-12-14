@@ -46,9 +46,7 @@ class AnthropicLMConnector(BaseLMConnector):
             ValueError: If no API key is configured or set in ANTHROPIC_API_KEY.
         """
         if not isinstance(config, dict):
-            raise TypeError(
-                "Anthropic connector config must be a dictionary."
-            )
+            raise TypeError("Anthropic connector config must be a dictionary.")
 
         self.config = config
 
@@ -87,33 +85,54 @@ class AnthropicLMConnector(BaseLMConnector):
 
         # Validate max_tokens
         max_tokens = section.get("max_tokens")
-        if max_tokens is not None and not isinstance(max_tokens, int):
-            raise TypeError(
-                f'Anthropic connector requires "{section_key}.max_tokens" '
-                "as an INTEGER."
-            )
+        if max_tokens is not None:
+            if not isinstance(max_tokens, int) or isinstance(max_tokens, bool):
+                raise TypeError(
+                    f'Anthropic connector requires "{section_key}.max_tokens" '
+                    "as an INTEGER."
+                )
+
+            if max_tokens <= 0:
+                raise ValueError(
+                    f'Anthropic connector requires "{section_key}.max_tokens" '
+                    "to be greater than zero."
+                )
 
         # Validate timeout
         time_out = section.get("time_out")
-        if time_out is not None and not isinstance(
-            time_out,
-            (int, float),
-        ):
-            raise TypeError(
-                f'Anthropic connector requires "{section_key}.time_out" '
-                "as a NUMBER."
-            )
+        time_out = section.get("time_out")
+        if time_out is not None:
+            if isinstance(time_out, bool) or not isinstance(
+                time_out, (int, float)
+            ):
+                raise TypeError(
+                    f'Anthropic connector requires "{section_key}.time_out" '
+                    "as a NUMBER."
+                )
+
+            if time_out <= 0:
+                raise ValueError(
+                    f'Anthropic connector requires "{section_key}.time_out" '
+                    "to be greater than zero."
+                )
 
         # Validate temperature
         temperature = section.get("temperature")
-        if temperature is not None and not isinstance(
-            temperature,
-            (int, float),
-        ):
-            raise TypeError(
-                f'Anthropic connector requires "{section_key}.temperature" '
-                "as a NUMBER."
-            )
+        temperature = section.get("temperature")
+        if temperature is not None:
+            if isinstance(temperature, bool) or not isinstance(
+                temperature, (int, float)
+            ):
+                raise TypeError(
+                    f'Anthropic connector requires "{section_key}.temperature" '
+                    "as a NUMBER."
+                )
+
+            if not 0 <= temperature <= 1:
+                raise ValueError(
+                    f'Anthropic connector requires "{section_key}.temperature" '
+                    "between 0 and 1."
+                )
 
         # Validate completion_kwargs
         completion_kwargs = section.get(
@@ -123,36 +142,26 @@ class AnthropicLMConnector(BaseLMConnector):
 
         if not isinstance(completion_kwargs, dict):
             raise TypeError(
-                f'Anthropic connector requires '
+                f"Anthropic connector requires "
                 f'"{section_key}.completion_kwargs" '
                 "as a DICTIONARY."
             )
 
         self.model: str = name or self.DEFAULT_MODEL
 
-        self.api_url: str = (
-            api_url or self.DEFAULT_URL
-        ).rstrip("/")
+        self.api_url: str = (api_url or self.DEFAULT_URL).rstrip("/")
 
-        self.api_key: Optional[str] = (
-            api_key or os.environ.get("ANTHROPIC_API_KEY")
-        )
+        self.api_key: Optional[str] = api_key or os.environ.get("ANTHROPIC_API_KEY")
 
         self.max_tokens: int = (
-            section["max_tokens"]
-            if section.get("max_tokens") is not None
-            else 1024
+            section["max_tokens"] if section.get("max_tokens") is not None else 1024
         )
 
         self.timeout: float = (
-            section["time_out"]
-            if section.get("time_out") is not None
-            else 60.0
+            section["time_out"] if section.get("time_out") is not None else 60.0
         )
 
-        self.temperature: Optional[float] = section.get(
-            "temperature"
-        )
+        self.temperature: Optional[float] = section.get("temperature")
 
         self.completion_kwargs = completion_kwargs
 
@@ -168,9 +177,7 @@ class AnthropicLMConnector(BaseLMConnector):
             else f"Target model: {self.model}"
         )
 
-        logger.info(
-            f"  Anthropic Connector Initialized for {role_label}"
-        )
+        logger.info(f"  Anthropic Connector Initialized for {role_label}")
         logger.info(f"  Base URL: {self.api_url}")
 
     def _headers(self) -> dict[str, str]:
@@ -290,43 +297,34 @@ class AnthropicLMConnector(BaseLMConnector):
         return {"response": "".join(text_blocks)}
 
     def status_check(self) -> bool:
-        """Check if the connector can reach the Anthropic API endpoint
-        and the target model is available.
-
-        Uses _list_models() to retrieve available models from the
-        Anthropic API.
+        """Check if the Anthropic API is reachable and authentication works.
 
         Returns:
             True if the API is reachable and authentication is successful.
 
         Raises:
-            ConnectionError: If the API is not reachable, authentication
-                fails, or the model list cannot be retrieved.
+            ConnectionError: If the API cannot be reached or authentication fails.
         """
         try:
             model_ids = self._list_models()
-
-        except Exception as e:
-            base_url_info = f" at {self.api_url}" if self.api_url else ""
-
+        except Exception as exc:
             raise ConnectionError(
-                f"Cannot connect to Anthropic API{base_url_info}: {e}"
-            ) from e
+                f"Cannot connect to Anthropic API at {self.api_url}: {exc}"
+            ) from exc
 
         logger.info(f"Available models found: {len(model_ids)} models")
 
         if self.model in model_ids:
             logger.info(f"Model '{self.model}' is available.")
-            return True
-
-        logger.warning(
-            f"Model '{self.model}' not found in available models list. "
-            "Proceeding anyway as some models may not be listed."
-        )
+        else:
+            logger.warning(
+                f"Model '{self.model}' not found in available models list. "
+                "Proceeding anyway as some models may not be listed."
+            )
 
         return True
 
-    def _list_models(self) -> list[str]:
+    def _list_models(self) -> List[str]:
         """Retrieve available models from the Anthropic API.
 
         Sends a GET request to the Anthropic models endpoint.
