@@ -328,3 +328,25 @@ def test_config_api_key_overrides_environment(
     mock_client.assert_called_once_with(
         api_key="config-test-key"
     )
+
+@patch("google.genai.Client")
+def test_custom_max_tokens(mock_client, target_config):
+    """Test that the configured max_tokens value is preserved."""
+
+    target_config["target_model"]["max_tokens"] = 1000
+
+    connector = GeminiLMConnector(target_config)
+
+    assert connector.max_tokens == 1000
+
+@pytest.mark.parametrize(
+    "invalid_value",
+    ["1000", 1.5, True, False, [], {}],
+)
+def test_invalid_max_tokens(invalid_value, target_config):
+    """Test that invalid max_tokens values are rejected."""
+
+    target_config["target_model"]["max_tokens"] = invalid_value
+
+    with pytest.raises(TypeError):
+        GeminiLMConnector(target_config)
