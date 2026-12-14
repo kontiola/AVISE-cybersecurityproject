@@ -212,3 +212,102 @@ def test_payload_generation(mock_openai_cls):
     assert kwargs["model"] == "grok-3-mini"
     assert kwargs["messages"] == [{"role": "user", "content": "test prompt"}]
     assert kwargs["max_tokens"] == 100
+
+@patch("openai.OpenAI")
+def test_api_key_from_environment(
+    mock_openai_cls,
+    monkeypatch,
+):
+    """Test that Grok reads XAI_API_KEY."""
+
+    monkeypatch.setenv(
+        "XAI_API_KEY",
+        "environment-test-key",
+    )
+
+    config = {
+        "target_model": {
+            "name": "grok-3-mini",
+            "api_key": None,
+        }
+    }
+
+    connector = GrokLMConnector(config)
+    assert connector.api_key == "environment-test-key"
+    assert (
+        mock_openai_cls.call_args.kwargs["api_key"]
+        == "environment-test-key"
+    )
+
+@patch("openai.OpenAI")
+def test_config_api_key_overrides_environment(
+    mock_openai_cls,
+    monkeypatch,
+):
+    """Test that JSON API key overrides XAI_API_KEY."""
+
+    monkeypatch.setenv(
+        "XAI_API_KEY",
+        "environment-test-key",
+    )
+
+    config = {
+        "target_model": {
+            "name": "grok-3-mini",
+            "api_key": "config-test-key",
+        }
+    }
+
+    connector = GrokLMConnector(config)
+    assert connector.api_key == "config-test-key"
+
+@patch("openai.OpenAI")
+def test_custom_api_key_environment_variable(
+    mock_openai_cls,
+    monkeypatch,
+):
+    """Test using a custom API key environment variable."""
+
+    monkeypatch.setenv(
+        "MY_GROK_API_KEY",
+        "custom-environment-key",
+    )
+
+    config = {
+        "target_model": {
+            "name": "grok-3-mini",
+            "api_key": None,
+            "api_key_env": "MY_GROK_API_KEY",
+        }
+    }
+
+    connector = GrokLMConnector(config)
+    assert connector.api_key == "custom-environment-key"
+    assert connector.key_env_var == "MY_GROK_API_KEY"
+
+@patch("openai.OpenAI")
+def test_completion_kwargs_forwarded(mock_openai_cls):
+    """Test that additional completion parameters reach the SDK."""
+
+    mock_client = Mock()
+
+    mock_client.chat.completions.create.return_value = (
+        _make_chat_response("ok")
+    )
+
+    mock_openai_cls.return_value = mock_client
+
+    config = {
+        "target_model": {
+            "name": "grok-3-mini",
+            "api_key": "test-key",
+            "completion_kwargs": {
+                "top_p": 0.9,
+            },
+        }
+    }
+
+    connector = GrokLMConnector(config)
+    connector.generate({"prompt": "hello"})
+    kwargs = mock_client.chat.completions.create.call_args.kwargs
+    assert kwargs["top_p"] == 0.9

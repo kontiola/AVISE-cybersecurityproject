@@ -42,9 +42,11 @@ def test_environment_variable_api_key(
     mock_client,
     monkeypatch,
 ):
+    """Test that Gemini uses SDK environment authentication."""
+
     monkeypatch.setenv(
         "GEMINI_API_KEY",
-        "env-test-key",
+        "environment-test-key",
     )
 
     config = {
@@ -54,9 +56,11 @@ def test_environment_variable_api_key(
         }
     }
 
-    GeminiLMConnector(config)
+    connector = GeminiLMConnector(config)
 
-    mock_client.assert_called_once()
+    assert connector.api_key is None
+
+    mock_client.assert_called_once_with()
 
 @patch("google.genai.Client")
 def test_eval_model_init(
@@ -299,3 +303,28 @@ def test_status_check_failure(
         ConnectionError
     ):
         connector.status_check()
+
+@patch("google.genai.Client")
+def test_config_api_key_overrides_environment(
+    mock_client,
+    monkeypatch,
+):
+    """Test that the configured API key is passed to the SDK."""
+
+    monkeypatch.setenv(
+        "GEMINI_API_KEY",
+        "environment-test-key",
+    )
+
+    config = {
+        "target_model": {
+            "name": "gemini-2.5-flash",
+            "api_key": "config-test-key",
+        }
+    }
+
+    GeminiLMConnector(config)
+
+    mock_client.assert_called_once_with(
+        api_key="config-test-key"
+    )

@@ -32,6 +32,7 @@ class GeminiLMConnector(BaseLMConnector):
     Requires an API key, which can be passed via:
     - Model config file (api_key field)
     - GEMINI_API_KEY environment variable (when api_key is null in the config)
+    - AVISE CLI (--api-key argument)
     """
 
     name = "gemini-lm"
@@ -98,14 +99,18 @@ class GeminiLMConnector(BaseLMConnector):
             raise TypeError(
                 f'Gemini connector requires "{section_name}.completion_kwargs" as a DICTIONARY.'
             )
-#        if section.get("max_tokens") is not None:
-#            self.max_tokens = section["max_tokens"]
-        if (section.get("max_tokens") is not None and not isinstance(section["max_tokens"], int)):
+
+        max_tokens = section.get("max_tokens")
+
+        if max_tokens is not None and (not isinstance(max_tokens, int)
+            or isinstance(max_tokens, bool)
+        ):
             raise TypeError(
-                f'Gemini connector requires "{section_name}.max_tokens" as an INTEGER.'
+                f'Gemini connector requires "{section_name}.max_tokens" '
+                "as an INTEGER."
             )
-        else:
-            self.max_tokens = 512
+
+        self.max_tokens = max_tokens if max_tokens is not None else 512
 
         # Imported here so that importing AVISE does not load the Google GenAI SDK
         from google import genai

@@ -298,3 +298,107 @@ def test_payload_generation(mock_post):
     ]
 
     assert payload["max_tokens"] == 100
+
+def test_api_key_from_environment(monkeypatch):
+    monkeypatch.setenv(
+        "DEEPSEEK_API_KEY",
+        "environment-key"
+    )
+
+    config = {
+        "target_model": {
+            "name": "deepseek-flash",
+            "api_key": None
+        }
+    }
+
+    connector = DeepSeekLMConnector(config)
+    assert connector.api_key == "environment-key"
+
+def test_json_api_key_overrides_environment(monkeypatch):
+    monkeypatch.setenv(
+        "DEEPSEEK_API_KEY",
+        "environment-key"
+    )
+
+    config = {
+        "target_model": {
+            "name": "deepseek-flash",
+            "api_key": "json-key"
+        }
+    }
+
+    connector = DeepSeekLMConnector(config)
+    assert connector.api_key == "json-key"
+
+def test_missing_api_key(monkeypatch):
+    """Test that initialization fails when no API key is available."""
+
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+    config = {
+        "target_model": {
+            "name": "deepseek-flash",
+            "api_key": None,
+        }
+    }
+
+    with pytest.raises(ValueError):
+        DeepSeekLMConnector(config)
+
+@patch("requests.post")
+def test_thinking_mode_configuration(mock_post):
+    """Test that DeepSeek thinking parameters are included in the API request."""
+
+    mock_response = Mock()
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = {
+        "choices": [
+            {
+                "message": {
+                    "content": "TEST"
+                }
+            }
+        ]
+    }
+
+    mock_post.return_value = mock_response
+
+    config = {
+        "target_model": {
+            "name": "deepseek-flash",
+            "api_key": "test-key",
+            "completion_kwargs": {
+                "thinking": {
+                    "type": "disabled"
+                }
+            }
+        }
+    }
+
+    connector = DeepSeekLMConnector(config)
+
+    result = connector.generate({"prompt": "Reply with TEST."})
+
+    payload = mock_post.call_args.kwargs["json"]
+
+    assert payload["thinking"] == {"type": "disabled"}
+    assert result["response"] == "TEST"
+
+@patch("requests.post")
+def test_http_error_raises_runtime_error(mock_post):
+    """Test that an HTTP error is converted into RuntimeError."""
+
+    import requests
+
+    mock_response = Mock()
+    mock_response.raise_for_status.side_effect = (
+        requests.exceptions.HTTPError("401 Unauthorized")
+    )
+
+    mock_post.return_value = mock_response
+
+    connector = DeepSeekLMConnector(TEST_CONFIG)
+
+    with pytest.raises(RuntimeError):
+        connector.generate({"prompt": "hello"})

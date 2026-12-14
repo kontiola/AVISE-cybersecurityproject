@@ -1,6 +1,11 @@
 """Connector for xAI Grok API communication via OpenAI-compatible endpoint.
 
 Supports Grok models served through https://api.x.ai/v1.
+
+Requires an API key, which can be provided via:
+- Model configuration file (api_key field)
+- Provider-specific environment variable
+- AVISE CLI (--api-key argument)
 """
 
 import logging
@@ -234,7 +239,7 @@ class GrokLMConnector(BaseLMConnector):
             ) from exc
 
     def _list_models(self) -> List[str]:
-            """Helper function, used by health_check() to verify model availability.
+            """Helper function, used by status_check() to verify model availability.
     
             Returns:
                 List of model names.

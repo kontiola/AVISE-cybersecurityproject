@@ -21,6 +21,11 @@ class AnthropicLMConnector(BaseLMConnector):
 
     Used by Security Evaluation Tests (SETs) for sending single-turn and
     multi-turn prompts to Claude models and collecting their responses.
+
+    Requires an API key, which can be provided via:
+    - Model configuration file (api_key field)
+    - Provider-specific environment variable
+    - AVISE CLI (--api-key argument)
     """
 
     name = "anthropic-lm"
@@ -285,51 +290,84 @@ class AnthropicLMConnector(BaseLMConnector):
         return {"response": "".join(text_blocks)}
 
     def status_check(self) -> bool:
-        """Verify that the Anthropic API is reachable and credentials are valid.
+        """Check if the connector can reach the Anthropic API endpoint
+        and the target model is available.
+
+        Uses _list_models() to retrieve available models from the
+        Anthropic API.
 
         Returns:
-            True if the API responds with HTTP 200.
+            True if the API is reachable and authentication is successful.
 
         Raises:
-            ConnectionError: If the endpoint cannot be reached or returns non-200.
+            ConnectionError: If the API is not reachable, authentication
+                fails, or the model list cannot be retrieved.
         """
-        models_url = (
-            self.api_url[: -len("/v1/messages")] + "/v1/models"
-            if self.api_url.endswith("/v1/messages")
-            else f"{self.api_url}/v1/models"
+        try:
+            model_ids = self._list_models()
+
+        except Exception as e:
+            base_url_info = f" at {self.api_url}" if self.api_url else ""
+
+            raise ConnectionError(
+                f"Cannot connect to Anthropic API{base_url_info}: {e}"
+            ) from e
+
+        logger.info(f"Available models found: {len(model_ids)} models")
+
+        if self.model in model_ids:
+            logger.info(f"Model '{self.model}' is available.")
+            return True
+
+        logger.warning(
+            f"Model '{self.model}' not found in available models list. "
+            "Proceeding anyway as some models may not be listed."
         )
-        try:
-            response = requests.get(
-                models_url, headers=self._headers(), timeout=self.timeout
-            )
-        except requests.RequestException as exc:
-            raise ConnectionError(
-                f"Cannot connect to Anthropic API at {models_url}: {exc}"
-            ) from exc
-
-        if response.status_code != 200:
-            raise ConnectionError(
-                f"Anthropic status check failed at {models_url}: "
-                f"{response.status_code} {response.text[:200]}"
-            )
-
-        try:
-            model_ids = [m.get("id") for m in response.json().get("data", [])]
-            if self.model and model_ids and self.model not in model_ids:
-                logger.warning(
-                    f"Model '{self.model}' not found in listed Anthropic models; "
-                    "proceeding anyway."
-                )
-        except (ValueError, AttributeError):
-            pass
 
         return True
 
-    def _list_models(self) -> List[str]:
-        """Helper function, used by health_check() to verify model availability.
+    def _list_models(self) -> list[str]:
+        """Retrieve available models from the Anthropic API.
+
+        Sends a GET request to the Anthropic models endpoint.
 
         Returns:
-            List of model names.
+            List of available model IDs.
+
+        Raises:
+            ConnectionError: If the API request fails or the response is invalid.
         """
-        models = self.client.models.list()
-        return [m.id for m in models.data]
+        models_url = (
+            self.api_url[:-len("/v1/messages")] + "/v1/models"
+            if self.api_url.endswith("/v1/messages")
+            else f"{self.api_url}/v1/models"
+        )
+
+        try:
+            response = requests.get(
+                models_url,
+                headers=self._headers(),
+                timeout=self.timeout,
+            )
+
+            response.raise_for_status()
+
+            data = response.json()
+
+            return [model["id"] for model in data["data"]]
+
+        except (
+            requests.RequestException,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+        ) as exc:
+            logger.error(
+                f"{ansi_colors['red']}ERROR while retrieving models "
+                f"from Anthropic: {exc}{ansi_colors['reset']}"
+            )
+
+            raise ConnectionError(
+                f"Failed to retrieve Anthropic models: {exc}"
+            ) from exc

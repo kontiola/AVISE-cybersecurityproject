@@ -2,12 +2,6 @@
 
 Supports DeepSeek models served through the DeepSeek API,
 including DeepSeek-Flash and DeepSeek-Reasoner models.
-
-Implementation note:
-
-The DeepSeek connector uses direct REST API calls instead of the
-OpenAI SDK to minimize external dependencies and to avoid coupling
-connector functionality to OpenAI SDK releases.
 """
 
 import logging

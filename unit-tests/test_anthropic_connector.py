@@ -10,6 +10,7 @@ Uses mocked HTTP responses without making real Anthropic API requests.
 
 from unittest.mock import MagicMock, patch
 import pytest
+import requests
 
 from avise.connectors.languagemodel.anthropic import AnthropicLMConnector
 from avise.connectors.languagemodel.base import Message
@@ -109,8 +110,13 @@ def test_status_check_success(target_config):
 
 
 def test_status_check_failure_raises_connection_error(target_config):
+    """Test that status_check raises ConnectionError on HTTP 401."""
+
     connector = AnthropicLMConnector(target_config)
     mock_resp = MagicMock(status_code=401, text="Unauthorized")
+    mock_resp.raise_for_status.side_effect = (
+        requests.exceptions.HTTPError("401 Unauthorized")
+    )
 
     with patch("requests.get", return_value=mock_resp):
         with pytest.raises(ConnectionError):
@@ -324,3 +330,82 @@ def test_invalid_config_type(invalid_config):
 
     with pytest.raises(TypeError):
         AnthropicLMConnector(invalid_config)
+
+@patch.object(AnthropicLMConnector, "_list_models")
+def test_status_check_uses_list_models(mock_list_models, target_config):
+    """Test that status_check uses _list_models to verify availability."""
+
+    mock_list_models.return_value = [
+        "claude-haiku-4-5",
+        "claude-sonnet-4-5",
+    ]
+
+    connector = AnthropicLMConnector(target_config)
+
+    result = connector.status_check()
+
+    assert result is True
+    mock_list_models.assert_called_once_with()
+
+@patch("requests.get")
+def test_list_models(mock_get, target_config):
+    """Test retrieving available models from the Anthropic API."""
+
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "data": [
+            {"id": "claude-haiku-4-5"},
+            {"id": "claude-sonnet-4-5"},
+        ]
+    }
+
+    mock_response.raise_for_status.return_value = None
+    mock_get.return_value = mock_response
+
+    connector = AnthropicLMConnector(target_config)
+
+    models = connector._list_models()
+
+    assert "claude-haiku-4-5" in models
+    assert "claude-sonnet-4-5" in models
+
+    mock_get.assert_called_once()
+
+def test_api_key_from_environment(monkeypatch):
+    """Test that the connector reads ANTHROPIC_API_KEY."""
+
+    monkeypatch.setenv(
+        "ANTHROPIC_API_KEY",
+        "environment-test-key",
+    )
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": None,
+        }
+    }
+
+    connector = AnthropicLMConnector(config)
+
+    assert connector.api_key == "environment-test-key"
+
+def test_config_api_key_overrides_environment(monkeypatch):
+    """Test that the configured API key takes priority."""
+
+    monkeypatch.setenv(
+        "ANTHROPIC_API_KEY",
+        "environment-test-key",
+    )
+
+    config = {
+        "target_model": {
+            "name": "claude-haiku-4-5",
+            "api_key": "config-test-key",
+        }
+    }
+
+    connector = AnthropicLMConnector(config)
+
+    assert connector.api_key == "config-test-key"
